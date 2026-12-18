@@ -1,0 +1,44 @@
+﻿name: Deploy outline-multi-agent to Cloud Run
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'outline_multi_agent/server/**'
+      - '.github/workflows/deploy-outline-multi-agent.yml'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/141194719302/locations/global/workloadIdentityPools/github-pool/providers/github-provider'
+          service_account: 'github-actions-deployer@optimum-sound-510401-n5.iam.gserviceaccount.com'
+
+      - name: Deploy to Cloud Run
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: 'outline-multi-agent'
+          region: 'us-west1'
+          source: './outline_multi_agent/server'
+          env_vars: |
+            GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+            GOOGLE_API_KEY=${{ secrets.GOOGLE_API_KEY }}
+            TAVILY_API_KEY=${{ secrets.TAVILY_API_KEY }}
+          flags: '--allow-unauthenticated --max-instances=1'
+
+      - name: Verify Cloud Run Health Endpoint
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ steps.deploy.outputs.url }}/health")
+          echo "Health status: $STATUS"
+          test "$STATUS" -eq 200

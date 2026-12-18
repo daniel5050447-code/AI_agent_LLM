@@ -1,0 +1,7 @@
+.env
+.env.*
+__pycache__/
+*.pyc
+outputs/
+chroma_db/
+.git/
